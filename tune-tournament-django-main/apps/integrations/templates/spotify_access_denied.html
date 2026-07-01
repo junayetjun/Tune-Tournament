@@ -1,0 +1,136 @@
+<!-- Tune-Tornament-Django\apps\integrations\templates\spotify_access_denied.html -->
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Access Denied</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: #000;
+            color: white;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .card {
+            text-align: center;
+            padding: 40px 24px;
+            background: #1c1c1e;
+            border-radius: 30px;
+            max-width: 420px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            animation: pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+        }
+        @keyframes pop {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .logo {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            display: block;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .icon {
+            width: 64px;
+            height: 64px;
+            background: #ff9f0a;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            font-size: 32px;
+            color: white;
+        }
+        h1 {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: #ff9f0a;
+        }
+        .box {
+            background: #2c2c2e;
+            padding: 24px;
+            border-radius: 20px;
+            text-align: left;
+            margin-top: 20px;
+        }
+        p {
+            color: #8e8e93;
+            font-size: 14px;
+            line-height: 1.5;
+            margin-bottom: 16px;
+        }
+        b { color: #fff; }
+        ol {
+            padding-left: 20px;
+            color: #8e8e93;
+            font-size: 14px;
+            margin-bottom: 16px;
+        }
+        li { margin-bottom: 10px; }
+        code {
+            background: #000;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            color: #32d74b;
+        }
+        a {
+            color: #1ed760;
+            text-decoration: none;
+        }
+        a:hover { text-decoration: underline; }
+        .btn {
+            background: #ffffff;
+            color: #000000;
+            border: none;
+            padding: 14px 28px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 50px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 24px;
+            transition: opacity 0.2s;
+        }
+        .btn:hover {
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/1/19/Spotify_logo_without_text.svg" class="logo" alt="Spotify">
+        <div class="icon">⚠️</div>
+        <h1>{{ title }}</h1>
+        
+        <div class="box">
+            <p><b>Reason:</b> {{ reason_desc|safe }}</p>
+            <p><b>How to Fix:</b></p>
+            <ol>
+                {{ fix_steps|safe }}
+            </ol>
+            <p style="margin-bottom: 0;">Once you have resolved this, try clicking "Authorize" in the app again.</p>
+        </div>
+
+        <button class="btn" onclick="returnToApp()">Close Window</button>
+    </div>
+    <script>
+        function returnToApp() {
+            window.location.href = 'tunetornament://';
+            setTimeout(function() {
+                window.close();
+            }, 500);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: tune-tournaments
+    env: python
+    buildCommand: "./build.sh"
+    startCommand: "gunicorn tunetornament.wsgi:application"
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tune-tournaments-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+
+databases:
+  - name: tune-tournaments-db
+    databaseName: tunetornament
+    user: tunetornament

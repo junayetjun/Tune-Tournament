@@ -1,0 +1,287 @@
+<!-- Tune-Tornament-Django\apps\integrations\templates\apple_auth.html -->
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Apple Music Login</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer-when-downgrade">
+    <style>
+        body {
+            background-color: #000;
+            color: white;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            text-align: center;
+            padding: 40px;
+            background: #1c1c1e;
+            border-radius: 20px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .logo {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        p {
+            color: #8e8e93;
+            font-size: 15px;
+            margin-bottom: 30px;
+        }
+
+        .btn {
+            background-color: #fa243c;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 25px;
+            cursor: pointer;
+            width: 100%;
+            opacity: 0.5;
+            transition: all 0.3s;
+        }
+
+        .btn.ready {
+            opacity: 1;
+        }
+
+        .btn.ready:hover {
+            background-color: #ff3b50;
+        }
+
+        .status {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #ff3b30;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .success {
+            color: #34c759;
+        }
+
+        .debug-info {
+            margin-top: 30px;
+            font-size: 10px;
+            color: #444;
+            text-align: left;
+            border-top: 1px solid #333;
+            padding-top: 10px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Apple_Music_icon.svg/2048px-Apple_Music_icon.svg.png" class="logo" alt="Apple Music">
+        <h1>Apple Music</h1>
+        <p>Connect your Apple Music account to import your playlists and library.</p>
+        
+        <button id="auth-btn" class="btn" disabled>Loading...</button>
+        <button id="return-btn" class="btn ready" style="display: none; background-color: #34c759; margin-top: 20px;" onclick="returnToApp()">Return to App</button>
+        <div id="status-msg" class="status"></div>
+
+        <div id="debug-box" class="debug-info">
+            <strong>Debug Info:</strong>
+            <div id="debug-log"></div>
+        </div>
+    </div>
+
+    <!-- MusicKit JS v1 -->
+    <script src="https://js-cdn.music.apple.com/musickit/v1/musickit.js"></script>
+
+    <script>
+        const DEVELOPER_TOKEN = "{{ developer_token|safe }}";
+        const USER_ID = "{{ user_id|default:'' }}";
+        const btn = document.getElementById('auth-btn');
+        const returnBtn = document.getElementById('return-btn');
+        const statusMsg = document.getElementById('status-msg');
+        const debugBox = document.getElementById('debug-box');
+        const debugLog = document.getElementById('debug-log');
+
+        function log(msg) {
+            console.log(msg);
+            const line = document.createElement('div');
+            line.textContent = `> ${msg}`;
+            debugLog.appendChild(line);
+        }
+
+        async function initMusicKit() {
+            log("Initializing MusicKit...");
+            try {
+                if (DEVELOPER_TOKEN === "None" || !DEVELOPER_TOKEN) {
+                    throw new Error("Developer Token is missing or invalid.");
+                }
+
+                await MusicKit.configure({
+                    developerToken: DEVELOPER_TOKEN,
+                    app: {
+                        name: 'Tune Tournament',
+                        build: '1.0.0'
+                    }
+                });
+                
+                log("MusicKit configured successfully.");
+                log(`Origin: ${window.location.origin}`);
+                log(`Developer Token: ${DEVELOPER_TOKEN}`);
+                log(`User ID: ${USER_ID}`);
+                const urlParams = new URLSearchParams(window.location.search);
+                log(`JWT (Tune Tournament): ${urlParams.get('jwt') || 'None'}`);
+                
+                btn.textContent = 'Connect Apple Music';
+                btn.classList.add('ready');
+                btn.disabled = false;
+                
+                const music = MusicKit.getInstance();
+                if (music.isAuthorized) {
+                    log("User is already authorized.");
+                    btn.textContent = 'Already Connected';
+                    btn.disabled = true;
+                    statusMsg.className = 'status success';
+                    statusMsg.textContent = 'You are already connected!';
+                    await saveToken(music.musicUserToken);
+                }
+            } catch (err) {
+                log(`ERROR: ${err.message}`);
+                console.error(err);
+                statusMsg.textContent = `Failed to initialize: ${err.message}`;
+                debugBox.style.display = 'block';
+            }
+        }
+
+        // Handle both event-based and direct loading
+        if (window.MusicKit) {
+            log("MusicKit already present, initializing...");
+            initMusicKit();
+        } else {
+            log("Waiting for musickitloaded event...");
+            document.addEventListener('musickitloaded', initMusicKit);
+        }
+
+        // Fatal Timeout
+        setTimeout(() => {
+            if (btn.disabled && btn.textContent === "Loading...") {
+                log("TIMEOUT: MusicKit failed to load within 8s.");
+                statusMsg.textContent = "Taking longer than expected...";
+                debugBox.style.display = 'block';
+            }
+        }, 8000);
+
+        btn.addEventListener('click', async () => {
+            log("Connect button clicked.");
+            const music = MusicKit.getInstance();
+            btn.textContent = 'Connecting...';
+            btn.disabled = true;
+            statusMsg.textContent = '';
+            
+            try {
+                log("Calling music.authorize()...");
+                const userToken = await music.authorize();
+                log(`Authorization success! Music User Token: ${userToken}`);
+                statusMsg.className = 'status success';
+                statusMsg.textContent = 'Authorization successful! Saving...';
+                
+                await saveToken(userToken);
+            } catch (error) {
+                const errorStr = (error.message || String(error)).toLowerCase();
+                log(`Auth failed: ${errorStr}`);
+                console.error("Auth error detail:", JSON.stringify(error, null, 2));
+                
+                btn.textContent = 'Connect Apple Music';
+                btn.disabled = false;
+                statusMsg.className = 'status';
+                
+                if (errorStr.includes('unauthorized')) {
+                    statusMsg.innerHTML = '<strong>Error: Unauthorized.</strong><br>' +
+                                      'This can happen if:<br>' +
+                                      '1. Your <u>Apple Music subscription</u> is inactive.<br>' +
+                                      '2. The <u>Developer Token</u> (JWT) is invalid for this domain.<br>' +
+                                      '<br>Current Origin: <code>' + window.location.origin + '</code>';
+                } else if (errorStr.includes('configuration')) {
+                    statusMsg.textContent = 'Configuration error. Check Developer Token.';
+                } else {
+                    statusMsg.textContent = 'Login failed or was cancelled. (' + errorStr + ')';
+                }
+            }
+        });
+
+        async function saveToken(musicUserToken) {
+            log("Saving token to backend...");
+            try {
+                const urlParams = new URLSearchParams(window.location.search);
+                const jwt = urlParams.get('jwt') || "";
+                
+                const headers = {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.cookie.match(/csrftoken=([^;]+)/)?.[1]
+                };
+                
+                if (jwt) headers['Authorization'] = `Bearer ${jwt}`;
+
+                const response = await fetch('/api/integrations/apple/token/', {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({
+                        music_user_token: musicUserToken,
+                        developer_token: DEVELOPER_TOKEN,
+                        user_id: USER_ID
+                    })
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    log("Token saved successfully.");
+                    btn.textContent = 'Connected ✓';
+                    btn.style.display = 'none';
+                    returnBtn.style.display = 'block';
+                    statusMsg.className = 'status success';
+                    statusMsg.textContent = 'Saved successfully! You can now return to the app.';
+                    
+                    if (window.opener) {
+                        window.opener.postMessage({ type: 'APPLE_MUSIC_AUTH_SUCCESS' }, '*');
+                        // setTimeout(() => window.close(), 1500); // User wants a button, so maybe disable auto-close or keep it longer
+                    }
+                } else {
+                    throw new Error(data.error || 'Server error saving token');
+                }
+            } catch (err) {
+                log(`Save ERROR: ${err.message}`);
+                console.error('Save error:', err);
+                statusMsg.className = 'status';
+                statusMsg.textContent = 'Failed to save to database.';
+                btn.textContent = 'Retry Save';
+                btn.disabled = false;
+                btn.onclick = () => saveToken(musicUserToken);
+            }
+        }
+
+        function returnToApp() {
+            window.location.href = 'tunetornament://';
+            setTimeout(function() {
+                window.close();
+            }, 500);
+        }
+    </script>
+</body>
+</html>
